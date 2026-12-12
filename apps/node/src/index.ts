@@ -19,6 +19,7 @@ const [logger, push] = createPushMessage('【森空岛每日签到】', {
   withBark: process.env.BARK_URL,
   withMessagePusher: process.env.MESSAGE_PUSHER_URL,
   withQmsg: process.env.QMSG_SENDKEY,
+  qmsgApiVersion: process.env.QMSG_API_VERSION,
   qmsgQQ: (process.env.QMSG_QQ ? process.env.QMSG_QQ.split(',') : undefined),
   qmsgAdminQQ: adminQQ ? adminQQ.split(',') : undefined,
   withEmail: loadEmailConfig(),

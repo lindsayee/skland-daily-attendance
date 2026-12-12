@@ -2,7 +2,8 @@ import type { IFetchError } from 'ofetch'
 import { ofetch } from 'ofetch'
 
 // Qmsg酱: https://qmsg.zendee.cn/
-// 发送接口: POST https://qmsg.zendee.cn/send/{key}
+// 接口文档: https://qmsg.zendee.cn/docs/
+// 发送接口: POST https://qmsg.zendee.cn/v3/send/{key}
 // 参数: msg=内容
 interface QmsgResponse {
   success?: boolean
@@ -22,9 +23,15 @@ const ERROR_CODE_KEYS = new Set(['code', 'errcode', 'errno', 'errorcode'])
 const ERROR_MESSAGE_KEYS = new Set(['msg', 'message', 'errmsg', 'error', 'reason', 'errormessage', 'errordescription'])
 const SENSITIVE_KEY_PATTERN = /sendkey|token|secret|authorization|password|passwd|pass|cookie|session|access[_-]?token|refresh[_-]?token|key/i
 
-export async function qmsg(sendkey: string, title: string, content: string, qq?: string | string[]): Promise<boolean> {
+export async function qmsg(sendkey: string, title: string, content: string, qq?: string | string[], apiVersion = 'v3'): Promise<boolean> {
   if (typeof sendkey !== 'string' || sendkey.trim() === '') {
     console.error('Wrong type for Qmsg sendkey.')
+    return false
+  }
+  const key = sendkey.trim()
+  const version = apiVersion.trim() || 'v3'
+  if (version !== 'v3' && version !== 'legacy') {
+    console.error('[Qmsg] QMSG_API_VERSION 仅支持 v3（默认）或 legacy。')
     return false
   }
   const payload: Record<string, string> = {
@@ -38,20 +45,26 @@ export async function qmsg(sendkey: string, title: string, content: string, qq?:
   else if (typeof qq === 'string' && qq.trim() !== '') {
     payload.qq = qq.trim()
   }
+  if (version === 'v3' && payload.qq) {
+    console.warn('[Qmsg] v3 不支持指定 QQ，消息将发送到 API Key 绑定的 QQ；QMSG_QQ / QMSG_ENDFIELD_QQ 不生效。')
+    delete payload.qq
+  }
   try {
     const form = new URLSearchParams(payload)
     const data = await ofetch<QmsgResponse>(
-      `https://qmsg.zendee.cn/send/${sendkey}`,
+      `https://qmsg.zendee.cn/${version === 'v3' ? 'v3/send' : 'send'}/${encodeURIComponent(key)}`,
       {
         method: 'POST',
+        timeout: 15000,
+        retry: 0,
         body: form,
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
       },
     )
-    if (data.success) {
-      console.log('[Qmsg] Send message successfully.')
+    if (data.success === true) {
+      console.log(version === 'v3' ? '[Qmsg] 消息已提交，最终投递结果可在 Qmsg 控制台查看。' : '[Qmsg] Send message successfully.')
       return true
     }
     else {
@@ -108,6 +121,9 @@ function formatQmsgErrorDetails(responseBody: unknown, options: { sendkey: strin
 
   if (errorMessage !== undefined)
     lines.push(`[Qmsg][Error Message] ${stringifyForLog(sanitizeForLog(errorMessage, secrets))}`)
+
+  if (typeof errorMessage === 'string' && /key不存在|key\s*(?:不存在|无效|错误)|(?:invalid|unknown)\s*(?:api\s*)?key/i.test(errorMessage))
+    lines.push('[Qmsg][Hint] 请在 https://qmsg.zendee.cn/user 核对 API Key，并更新仓库 Actions Secret QMSG_SENDKEY（终末地专用为 ENDFIELD_QMSG_SENDKEY）；请勿填写完整推送 URL。v3 需添加机器人好友并发送 API Key 完成绑定；旧版 Key 请按官网文档迁移。')
 
   lines.push(`[Qmsg][Response Body] ${stringifyForLog(sanitizeForLog(responseBody, secrets))}`)
 
@@ -172,11 +188,11 @@ function sanitizeForLog(value: unknown, secrets: string[], seen = new WeakSet<ob
 function redactSensitiveText(text: string, secrets: string[]) {
   let result = text
 
-  for (const secret of secrets.map(secret => secret.trim()).filter(Boolean))
+  for (const secret of secrets.flatMap(secret => [secret, secret.trim(), encodeURIComponent(secret.trim())]).filter(Boolean))
     result = result.split(secret).join(REDACTED)
 
   return result
-    .replace(/(https?:\/\/qmsg\.zendee\.cn\/send\/)[^/?#\s"']+/gi, `$1${REDACTED}`)
+    .replace(/(https?:\/\/qmsg\.zendee\.cn\/(?:v3\/)?(?:j?send|msg\/status)\/)[^/?#\s"']+/gi, `$1${REDACTED}`)
     .replace(/\b(sendkey|token|secret|authorization|password|passwd|pass|cookie|access[_-]?token|refresh[_-]?token|key)=([^&\s"']+)/gi, `$1=${REDACTED}`)
     .replace(/(["'])(sendkey|token|secret|authorization|password|passwd|pass|cookie|access[_-]?token|refresh[_-]?token|key)\1\s*:\s*(["']).*?\3/gi, `$1$2$1:$3${REDACTED}$3`)
 }

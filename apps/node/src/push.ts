@@ -21,6 +21,8 @@ export interface PushOptions {
   withMessagePusher?: false | string
   /** Qmsg 酱推送功能的启用，false 或者 sendkey */
   withQmsg?: false | string
+  /** Qmsg 接口版本，默认 v3；legacy 兼容旧版指定 QQ 推送 */
+  qmsgApiVersion?: string
   /** Qmsg 酱推送目标 QQ 号（可选，支持逗号或数组） */
   qmsgQQ?: string | string[]
   /** 管理员 Qmsg 推送目标 QQ 号（可选，支持逗号或数组） */
@@ -60,7 +62,7 @@ export function createPushMessage(title: string, options: PushOptions) {
       dispatchers.push({ name: 'MessagePusher', task: messagePusher(options.withMessagePusher, title, content) })
     }
     if (options.withQmsg) {
-      dispatchers.push({ name: 'Qmsg', task: qmsg(options.withQmsg, title, content, options.qmsgQQ) })
+      dispatchers.push({ name: 'Qmsg', task: qmsg(options.withQmsg, title, content, options.qmsgQQ, options.qmsgApiVersion) })
     }
 
     if (dispatchers.length > 0) {
@@ -91,10 +93,15 @@ export function createPushMessage(title: string, options: PushOptions) {
 
     // 有错误且配置了管理员 QQ 时，额外通过 Qmsg 发送管理员通知
     if (hasError && options.withQmsg && options.qmsgAdminQQ && options.qmsgAdminQQ.length > 0) {
-      const adminTitle = `[管理员通知] ${title}`
-      const adminResult = await qmsg(options.withQmsg, adminTitle, content, options.qmsgAdminQQ)
-      if (!adminResult)
-        console.error('[Qmsg Admin] 管理员通知发送失败')
+      if (options.qmsgApiVersion?.trim() === 'legacy') {
+        const adminTitle = `[管理员通知] ${title}`
+        const adminResult = await qmsg(options.withQmsg, adminTitle, content, options.qmsgAdminQQ, options.qmsgApiVersion)
+        if (!adminResult)
+          console.error('[Qmsg Admin] 管理员通知发送失败')
+      }
+      else {
+        console.warn('[Qmsg Admin] v3 不支持通过 QQ 号指定管理员，已跳过管理员通知；QMSG_ADMIN_QQ 仅适用于 legacy。')
+      }
     }
 
     // quit with error

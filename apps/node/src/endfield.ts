@@ -19,6 +19,7 @@ const [logger, push] = createPushMessage('【终末地每日签到】', {
   withBark: process.env.ENDFIELD_BARK_URL || process.env.BARK_URL,
   withMessagePusher: process.env.ENDFIELD_MESSAGE_PUSHER_URL || process.env.MESSAGE_PUSHER_URL,
   withQmsg: process.env.ENDFIELD_QMSG_SENDKEY || process.env.QMSG_SENDKEY,
+  qmsgApiVersion: process.env.QMSG_API_VERSION,
   qmsgQQ: (process.env.QMSG_ENDFIELD_QQ ? process.env.QMSG_ENDFIELD_QQ.split(',') : undefined),
   qmsgAdminQQ: adminQQ ? adminQQ.split(',') : undefined,
   withEmail: loadEmailConfig(),
