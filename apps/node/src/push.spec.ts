@@ -27,16 +27,17 @@ describe('qmsg push dispatch', () => {
     vi.restoreAllMocks()
   })
 
-  it('skips QQ-based admin notifications in v3 to avoid sending them to the key owner', async () => {
+  it('routes v3 failures to the selected group without duplicating the admin notification', async () => {
     const [logger, push] = createPushMessage('title', {
       withQmsg: 'sample-key',
+      qmsgGroup: '123456789',
       qmsgAdminQQ: '12345',
     })
     logger('attendance failed', true)
 
     await push()
 
-    expect(qmsg).toHaveBeenCalledTimes(1)
+    expect(qmsg).toHaveBeenCalledExactlyOnceWith('sample-key', 'title', 'attendance failed', undefined, undefined, '123456789')
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('已跳过管理员通知'))
     expect(process.exit).toHaveBeenCalledWith(1)
   })
@@ -53,7 +54,7 @@ describe('qmsg push dispatch', () => {
     await push()
 
     expect(qmsg).toHaveBeenCalledTimes(2)
-    expect(qmsg).toHaveBeenNthCalledWith(1, 'sample-key', 'title', 'attendance failed', '12345', 'legacy')
+    expect(qmsg).toHaveBeenNthCalledWith(1, 'sample-key', 'title', 'attendance failed', '12345', 'legacy', undefined)
     expect(qmsg).toHaveBeenNthCalledWith(2, 'sample-key', '[管理员通知] title', 'attendance failed', '67890', 'legacy')
   })
 

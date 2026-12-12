@@ -14,6 +14,8 @@ on:
         required: false
       QMSG_API_VERSION:
         required: false
+      QMSG_ENDFIELD_GROUP:
+        required: false
       QMSG_ENDFIELD_QQ:
         required: false
       QMSG_ADMIN_QQ:
@@ -69,6 +71,7 @@ jobs:
           QMSG_SENDKEY: ${{ secrets.QMSG_SENDKEY }}
           ENDFIELD_QMSG_SENDKEY: ${{ secrets.ENDFIELD_QMSG_SENDKEY }}
           QMSG_API_VERSION: ${{ secrets.QMSG_API_VERSION }}
+          QMSG_ENDFIELD_GROUP: ${{ secrets.QMSG_ENDFIELD_GROUP }}
           QMSG_ENDFIELD_QQ: ${{ secrets.QMSG_ENDFIELD_QQ }}
           QMSG_ADMIN_QQ: ${{ secrets.QMSG_ADMIN_QQ }}
           MAX_RETRIES: ${{ secrets.MAX_RETRIES }}

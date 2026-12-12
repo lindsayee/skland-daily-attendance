@@ -23,7 +23,7 @@ const ERROR_CODE_KEYS = new Set(['code', 'errcode', 'errno', 'errorcode'])
 const ERROR_MESSAGE_KEYS = new Set(['msg', 'message', 'errmsg', 'error', 'reason', 'errormessage', 'errordescription'])
 const SENSITIVE_KEY_PATTERN = /sendkey|token|secret|authorization|password|passwd|pass|cookie|session|access[_-]?token|refresh[_-]?token|key/i
 
-export async function qmsg(sendkey: string, title: string, content: string, qq?: string | string[], apiVersion = 'v3'): Promise<boolean> {
+export async function qmsg(sendkey: string, title: string, content: string, qq?: string | string[], apiVersion = 'v3', group?: string): Promise<boolean> {
   if (typeof sendkey !== 'string' || sendkey.trim() === '') {
     console.error('Wrong type for Qmsg sendkey.')
     return false
@@ -37,18 +37,26 @@ export async function qmsg(sendkey: string, title: string, content: string, qq?:
   const payload: Record<string, string> = {
     msg: `${title}\n\n${content}`,
   }
-  if (Array.isArray(qq)) {
-    const list = qq.map(q => q.trim()).filter(Boolean)
-    if (list.length > 0)
-      payload.qq = list.join(',')
+  const groupId = group?.trim()
+  if (groupId) {
+    if (version !== 'v3') {
+      console.error('[Qmsg] 群推送需要 v3，请将 QMSG_API_VERSION 设为 v3 或留空。')
+      return false
+    }
+    if (!/^[1-9]\d*$/.test(groupId)) {
+      console.error('[Qmsg] 请在对应游戏的群号配置中填写一个纯数字 QQ 群号。')
+      return false
+    }
+    payload.group = groupId
   }
-  else if (typeof qq === 'string' && qq.trim() !== '') {
-    payload.qq = qq.trim()
+  const recipients = Array.isArray(qq) ? qq.map(q => q.trim()).filter(Boolean).join(',') : qq?.trim()
+  if (recipients) {
+    if (version === 'legacy')
+      payload.qq = recipients
+    else
+      console.warn('[Qmsg] v3 不支持指定 QQ，已忽略 QMSG_QQ / QMSG_ENDFIELD_QQ。')
   }
-  if (version === 'v3' && payload.qq) {
-    console.warn('[Qmsg] v3 不支持指定 QQ，消息将发送到 API Key 绑定的 QQ；QMSG_QQ / QMSG_ENDFIELD_QQ 不生效。')
-    delete payload.qq
-  }
+  const secrets = groupId ? [sendkey, groupId] : [sendkey]
   try {
     const form = new URLSearchParams(payload)
     const data = await ofetch<QmsgResponse>(
@@ -64,30 +72,30 @@ export async function qmsg(sendkey: string, title: string, content: string, qq?:
       },
     )
     if (data.success === true) {
-      console.log(version === 'v3' ? '[Qmsg] 消息已提交，最终投递结果可在 Qmsg 控制台查看。' : '[Qmsg] Send message successfully.')
+      console.log(version === 'v3' ? `[Qmsg] ${groupId ? '群聊' : '私聊'}消息已提交，最终投递结果可在 Qmsg 控制台查看。` : '[Qmsg] Send message successfully.')
       return true
     }
     else {
-      logQmsgFailure(data, sendkey)
+      logQmsgFailure(data, secrets)
       return false
     }
   }
   catch (error) {
-    logQmsgError(error, sendkey)
+    logQmsgError(error, secrets)
     return false
   }
 }
 
-function logQmsgFailure(data: QmsgResponse, sendkey: string) {
+function logQmsgFailure(data: QmsgResponse, secrets: string[]) {
   const lines = [
     '[Qmsg] Send message failed.',
-    ...formatQmsgErrorDetails(data, { sendkey }),
+    ...formatQmsgErrorDetails(data, secrets),
   ]
 
   console.error(lines.join('\n'))
 }
 
-function logQmsgError(error: unknown, sendkey: string) {
+function logQmsgError(error: unknown, secrets: string[]) {
   const fetchError = error as IFetchError<unknown>
   const statusCode = fetchError.statusCode ?? fetchError.status ?? fetchError.response?.status
   const statusMessage = fetchError.statusMessage ?? fetchError.statusText ?? fetchError.response?.statusText
@@ -95,23 +103,22 @@ function logQmsgError(error: unknown, sendkey: string) {
   const lines = ['[Qmsg] Request failed.']
 
   if (statusCode !== undefined || statusMessage) {
-    const safeStatusMessage = statusMessage ? redactSensitiveText(statusMessage, [sendkey]) : ''
+    const safeStatusMessage = statusMessage ? redactSensitiveText(statusMessage, secrets) : ''
     lines.push(`[Qmsg][HTTP Status] ${statusCode ?? 'unknown'}${safeStatusMessage ? ` ${safeStatusMessage}` : ''}`)
   }
 
   if (responseBody !== undefined) {
-    lines.push(...formatQmsgErrorDetails(responseBody, { sendkey }))
+    lines.push(...formatQmsgErrorDetails(responseBody, secrets))
   }
   else {
     const fallbackMessage = error instanceof Error ? error.message : String(error)
-    lines.push(`[Qmsg][Error Message] ${stringifyForLog(sanitizeForLog(fallbackMessage, [sendkey]))}`)
+    lines.push(`[Qmsg][Error Message] ${stringifyForLog(sanitizeForLog(fallbackMessage, secrets))}`)
   }
 
   console.error(lines.join('\n'))
 }
 
-function formatQmsgErrorDetails(responseBody: unknown, options: { sendkey: string }) {
-  const secrets = [options.sendkey]
+function formatQmsgErrorDetails(responseBody: unknown, secrets: string[]) {
   const lines: string[] = []
   const errorCode = findFieldValue(responseBody, ERROR_CODE_KEYS)
   const errorMessage = findFieldValue(responseBody, ERROR_MESSAGE_KEYS)
@@ -164,6 +171,8 @@ function findFieldValue(value: unknown, keys: Set<string>, seen = new WeakSet<ob
 function sanitizeForLog(value: unknown, secrets: string[], seen = new WeakSet<object>()): unknown {
   if (typeof value === 'string')
     return redactSensitiveText(value, secrets)
+  if (typeof value === 'number' && secrets.includes(String(value)))
+    return REDACTED
 
   if (value === null || typeof value !== 'object')
     return value

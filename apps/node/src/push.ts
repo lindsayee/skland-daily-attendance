@@ -23,6 +23,8 @@ export interface PushOptions {
   withQmsg?: false | string
   /** Qmsg 接口版本，默认 v3；legacy 兼容旧版指定 QQ 推送 */
   qmsgApiVersion?: string
+  /** v3 推送目标 QQ 群号，留空时发送私聊 */
+  qmsgGroup?: string
   /** Qmsg 酱推送目标 QQ 号（可选，支持逗号或数组） */
   qmsgQQ?: string | string[]
   /** 管理员 Qmsg 推送目标 QQ 号（可选，支持逗号或数组） */
@@ -62,7 +64,10 @@ export function createPushMessage(title: string, options: PushOptions) {
       dispatchers.push({ name: 'MessagePusher', task: messagePusher(options.withMessagePusher, title, content) })
     }
     if (options.withQmsg) {
-      dispatchers.push({ name: 'Qmsg', task: qmsg(options.withQmsg, title, content, options.qmsgQQ, options.qmsgApiVersion) })
+      dispatchers.push({
+        name: 'Qmsg',
+        task: qmsg(options.withQmsg, title, content, options.qmsgQQ, options.qmsgApiVersion, options.qmsgGroup),
+      })
     }
 
     if (dispatchers.length > 0) {

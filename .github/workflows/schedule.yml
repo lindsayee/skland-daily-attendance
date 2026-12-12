@@ -18,6 +18,8 @@ on:
         required: false
       QMSG_API_VERSION:
         required: false
+      QMSG_GROUP:
+        required: false
       QMSG_QQ:
         required: false
       QMSG_ADMIN_QQ:
@@ -75,6 +77,7 @@ jobs:
           MESSAGE_PUSHER_URL: ${{ secrets.MESSAGE_PUSHER_URL }}
           QMSG_SENDKEY: ${{ secrets.QMSG_SENDKEY }}
           QMSG_API_VERSION: ${{ secrets.QMSG_API_VERSION }}
+          QMSG_GROUP: ${{ secrets.QMSG_GROUP }}
           QMSG_QQ: ${{ secrets.QMSG_QQ }}
           QMSG_ADMIN_QQ: ${{ secrets.QMSG_ADMIN_QQ }}
           MAX_RETRIES: ${{ secrets.MAX_RETRIES }}

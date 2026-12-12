@@ -37,13 +37,40 @@ describe('qmsg', () => {
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('消息已提交'))
   })
 
-  it('warns about unsupported QQ targets in v3 without sending the legacy parameter', async () => {
+  it('submits one v3 group message even when legacy QQ recipients are configured', async () => {
     mockedOfetch.mockResolvedValueOnce({ success: true })
 
-    expect(await qmsg('sample-key', 'title', 'content', ['12345', '67890'], '')).toBe(true)
+    expect(await qmsg('sample-key', 'title', 'content', ['12345'], '', ' 123456789\n')).toBe(true)
+    expect(mockedOfetch).toHaveBeenCalledTimes(1)
+    const [url, options] = mockedOfetch.mock.calls[0]
+    expect(url).toBe('https://qmsg.zendee.cn/v3/send/sample-key')
+    expect(String(options?.body)).toBe('msg=title%0A%0Acontent&group=123456789')
+    expect(console.log).toHaveBeenCalledWith(expect.stringContaining('群聊消息已提交'))
+  })
+
+  it.each([
+    ['v3', '12345,67890'],
+    ['v3', 'group=12345'],
+    ['legacy', '12345'],
+  ])('does not fall back to private delivery for incompatible settings (%s, %s)', async (version, group) => {
+    expect(await qmsg('sample-key', 'title', 'content', undefined, version, group)).toBe(false)
+    expect(mockedOfetch).not.toHaveBeenCalled()
+  })
+
+  it('redacts the group number on delivery errors without retrying privately', async () => {
+    mockedOfetch.mockResolvedValueOnce({ success: false, message: '群 123456789 未绑定', info: { group: 123456789 } })
+    expect(await qmsg('sample-key', 'title', 'content', undefined, 'v3', '123456789')).toBe(false)
+    expect(mockedOfetch).toHaveBeenCalledTimes(1)
+    expect(consoleError.mock.calls.flat().join('\n')).not.toContain('123456789')
+  })
+
+  it('keeps private delivery for a blank group and ignores legacy QQ targets in v3', async () => {
+    mockedOfetch.mockResolvedValueOnce({ success: true })
+
+    expect(await qmsg('sample-key', 'title', 'content', ['12345', '67890'], '', '  ')).toBe(true)
 
     expect(mockedOfetch.mock.calls[0][0]).toBe('https://qmsg.zendee.cn/v3/send/sample-key')
-    expect(mockedOfetch.mock.calls[0][1]?.body).toEqual(new URLSearchParams({ msg: 'title\n\ncontent' }))
+    expect(String(mockedOfetch.mock.calls[0][1]?.body)).toBe('msg=title%0A%0Acontent')
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('v3 不支持指定 QQ'))
   })
 

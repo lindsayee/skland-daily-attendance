@@ -37,7 +37,8 @@ Node.js 环境运行的森空岛自动签到服务，可以使用 Github Action 
 | `MESSAGE_PUSHER_URL` | ❌ | MessagePusher WebHook URL（需以 `https://` 开头） |
 | `QMSG_SENDKEY` | ❌ | Qmsg 控制台的 API Key，只填 Key，不填完整推送 URL |
 | `QMSG_API_VERSION` | ❌ | 默认 `v3`；`legacy` 使用即将废弃的旧版接口，仅供仍有效的旧版 Key 使用 |
-| `QMSG_QQ` | ❌ | 仅 `legacy` 支持，推送目标 QQ 号，多个用半角逗号 `,` 分隔；`v3` 发送到 API Key 绑定的 QQ |
+| `QMSG_GROUP` | ❌ | `v3` 明日方舟推送群号，留空时私聊 API Key 绑定的 QQ |
+| `QMSG_QQ` | ❌ | 仅 `legacy` 支持，推送目标 QQ 号，多个用半角逗号 `,` 分隔 |
 | `QMSG_ADMIN_QQ` | ❌ | 仅 `legacy` 支持，签到失败时额外通知的管理员 QQ 号 |
 | `MAX_RETRIES` | ❌ | 错误重试次数，默认 `3` |
 
@@ -57,6 +58,7 @@ Node.js 环境运行的森空岛自动签到服务，可以使用 Github Action 
 | `ENDFIELD_MESSAGE_PUSHER_URL` | ❌ | 终末地专用 MessagePusher URL，未设置则回退到 `MESSAGE_PUSHER_URL` |
 | `ENDFIELD_QMSG_SENDKEY` | ❌ | 终末地专用 Qmsg 酱推送密钥，未设置则回退到 `QMSG_SENDKEY` |
 | `QMSG_API_VERSION` | ❌ | 默认 `v3`；设为 `legacy` 可使用旧版接口，与明日方舟共用此配置 |
+| `QMSG_ENDFIELD_GROUP` | ❌ | `v3` 终末地推送群号，留空时使用私聊，不继承 `QMSG_GROUP` |
 | `QMSG_ENDFIELD_QQ` | ❌ | 仅 `legacy` 支持，终末地推送目标 QQ 号，多个用半角逗号 `,` 分隔 |
 | `QMSG_ADMIN_QQ` | ❌ | 仅 `legacy` 支持，签到失败时额外通知的管理员 QQ 号 |
 | `MAX_RETRIES` | ❌ | 错误重试次数，默认 `3` |
@@ -68,8 +70,10 @@ Node.js 环境运行的森空岛自动签到服务，可以使用 Github Action 
 默认使用 [Qmsg 3.0 接口](https://qmsg.zendee.cn/docs/) `/v3/send/{key}`：
 
 1. 登录 [Qmsg 控制台](https://qmsg.zendee.cn/user)，复制当前 API Key，填入仓库 Actions Secret `QMSG_SENDKEY`。终末地可使用独立的 `ENDFIELD_QMSG_SENDKEY`。
-2. 按官网指引添加机器人为 QQ 好友，并向机器人发送 API Key 完成绑定。新版接口将消息发送到此 Key 绑定的 QQ，不支持通过 `QMSG_QQ`、`QMSG_ENDFIELD_QQ` 指定其他 QQ；`QMSG_ADMIN_QQ` 的额外管理员通知会跳过并给出提示。
-3. 如果仍需旧版指定 QQ 的功能，且旧版 Key 仍有效，可将 Secret `QMSG_API_VERSION` 设为 `legacy`。旧版接口即将废弃，建议迁移至新版。
+2. 按官网指引添加机器人为 QQ 好友，并向机器人发送 API Key 完成绑定。默认私聊该 Key 绑定的 QQ。
+3. 如需群推送，在控制台添加目标群并完成群绑定。将一个纯数字群号填入对应游戏的 Actions Secret，明日方舟用 `QMSG_GROUP`，终末地用 `QMSG_ENDFIELD_GROUP`。两个游戏发到同一群时，两项填相同的群号。每次仅向指定群提交，失败时不会改发私聊。
+
+群推送需要 `QMSG_API_VERSION` 留空或设为 `v3`。新版会忽略旧版的 `QMSG_QQ`、`QMSG_ENDFIELD_QQ` 和 `QMSG_ADMIN_QQ`。如仍需按个人 QQ 号推送，可使用有效的旧版 Key，将版本设为 `legacy` 并留空群号。
 
 出现 `code: 500`、`key不存在` 表示 Qmsg 未识别当前接口收到的 Key，并非 GitHub Actions 的 HTTP 500 错误。请核对 Key 是否有效、是否误填了完整 URL、是否已迁移到新版，以及终末地专用 Key 是否覆盖了通用 Key。修改 Secrets 后重新运行工作流；重试无法修复失效的 Key。
 
@@ -130,13 +134,15 @@ SERVERCHAN_SENDKEY=你的sendkey
 BARK_URL=https://your-bark-url
 MESSAGE_PUSHER_URL=https://your-webhook-url
 QMSG_SENDKEY=你的Qmsg控制台APIKey
-# 默认 v3，发送到 API Key 绑定的 QQ
+# v3 群号留空时私聊 API Key 绑定的 QQ
 QMSG_API_VERSION=v3
+QMSG_GROUP=
 # 仅 legacy 使用：QMSG_QQ=目标QQ号
 
-# 终末地专用推送（可选，未设置时回退到上面的通用配置）
+# 终末地专用推送（仅 Key 回退到通用配置）
 ENDFIELD_QMSG_SENDKEY=终末地专用sendkey
-QMSG_ENDFIELD_QQ=目标QQ号
+QMSG_ENDFIELD_GROUP=
+# 仅 legacy 使用：QMSG_ENDFIELD_QQ=目标QQ号
 
 # 邮件回退（可选）
 SMTP_HOST=smtp.qq.com
