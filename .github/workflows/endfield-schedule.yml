@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '0 17 * * *'
   workflow_dispatch:
+    inputs:
+      skip_if_done:
+        description: 当天已有成功记录时跳过签到和推送
+        type: boolean
+        default: false
   workflow_call:
     secrets:
       SKLAND_ENDFIELD_TOKEN:
@@ -29,8 +34,22 @@ on:
         required: false
         type: string
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  daily-check:
+    if: github.event_name == 'schedule' || inputs.skip_if_done
+    uses: ./.github/workflows/daily-check.yml
+    permissions:
+      actions: read
+    with:
+      workflow: endfield-schedule.yml
+
   endfield-attendance:
+    needs: daily-check
+    if: ${{ !cancelled() && (needs.daily-check.result == 'skipped' || needs.daily-check.outputs.done == 'false') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

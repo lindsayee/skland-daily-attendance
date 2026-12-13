@@ -5,6 +5,8 @@
   "private": true,
   "scripts": {
     "deploy": "wrangler deploy",
+    "deploy:scheduler": "wrangler deploy --config wrangler.scheduler.json",
+    "secret:scheduler": "wrangler secret put GITHUB_DISPATCH_TOKEN --config wrangler.scheduler.json",
     "dev": "wrangler dev --test-scheduled",
     "start": "wrangler dev --test-scheduled",
     "build": "wrangler build",
@@ -23,6 +25,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.8.32",
+    "vitest": "^3.1.4",
     "wrangler": "^4.16.1"
   }
 }

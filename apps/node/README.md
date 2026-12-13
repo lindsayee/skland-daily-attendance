@@ -98,6 +98,8 @@ Node.js 环境运行的森空岛自动签到服务，可以使用 Github Action 
 
 ## GitHub Actions
 
+可选用 [Cloudflare Workers 定时触发](../cloudflare/SCHEDULER.md)。GitHub 原有定时任务继续兜底。两种自动触发都会按北京时间检查当天的成功记录，已有成功记录就跳过签到和推送。手动点击 `Run workflow` 默认仍会执行，勾选「当天已有成功记录时跳过签到和推送」即可启用同样的检查。
+
 ### 明日方舟签到
 
 > Actions 默认为关闭状态，Fork 之后需要手动执行一次，若成功运行其才会激活。
