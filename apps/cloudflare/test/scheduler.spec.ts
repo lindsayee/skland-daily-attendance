@@ -1,3 +1,4 @@
+import { fetchMock } from 'cloudflare:test'
 import { afterEach, expect, it, vi } from 'vitest'
 import worker from '../src/scheduler'
 import config from '../wrangler.scheduler.json'
@@ -6,8 +7,24 @@ const env = { ...config.vars, GITHUB_DISPATCH_TOKEN: 'test-token' }
 const request = vi.fn<typeof fetch>()
 
 afterEach(() => {
+  fetchMock.deactivate()
   vi.unstubAllGlobals()
   request.mockReset()
+})
+
+it('constructs the dispatch in workerd and rejects redirects without forwarding the token', async () => {
+  fetchMock.activate()
+  fetchMock.disableNetConnect()
+  fetchMock.get('https://api.github.com')
+    .intercept({
+      method: 'POST',
+      path: `/repos/${env.GITHUB_REPOSITORY}/actions/workflows/schedule.yml/dispatches`,
+    })
+    .reply(302, '', { headers: { Location: 'https://example.com/redirected' } })
+
+  const event = { cron: '30 16 * * *' } as ScheduledController
+  await expect(worker.scheduled(event, env)).rejects.toThrow('HTTP 302')
+  fetchMock.assertNoPendingInterceptors()
 })
 
 it('dispatches each scheduled workflow once with daily checks enabled', async () => {

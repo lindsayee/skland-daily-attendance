@@ -24,7 +24,8 @@ export default {
     const url = `https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/workflows/${workflow}/dispatches`
     const response = await fetch(url, {
       method: 'POST',
-      redirect: 'error',
+      // workerd 只支持 manual 和 follow。由下方的 response.ok 拒绝重定向。
+      redirect: 'manual',
       signal: AbortSignal.timeout(15000),
       headers: {
         'Authorization': `Bearer ${token}`,
